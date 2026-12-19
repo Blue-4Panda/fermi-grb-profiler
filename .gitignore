@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Raw NASA Fermi FITS files (never commit large binary data)
+data/
+*.fit
+*.fits
+*.fits.gz 
+
+# Scratch plots and profiler dumps
+outputs/
+*.prof
