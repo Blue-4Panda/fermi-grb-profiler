@@ -24,7 +24,6 @@ def filter_energy_band(times, pha, channels, e_min, e_max, e_low, e_high):
     valid_photons=np.isin(pha,valid_channels)
     return times[valid_photons]
 
-root = Path("glg_tte_n9_bn090131090_v01.fit").resolve().parents[2]
 def load_tte_file(filepath):
     with fits.open(filepath) as hdul:
         trigtime=float(hdul["PRIMARY"].header["TRIGTIME"])
@@ -52,6 +51,7 @@ def load_tte_file(filepath):
 
 if __name__ == "__main__":
    # Real NASA file check
+    root = Path(__file__).resolve().parents[2]
     data = load_tte_file(root/"data"/"glg_tte_n9_bn090131090_v01.fit")
     real_soft = filter_energy_band(
         data["times"], data["pha"], data["channels"],
