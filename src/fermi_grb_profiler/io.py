@@ -1,5 +1,6 @@
 import numpy as np 
 from astropy.io import fits 
+from pathlib import Path
 
 def filter_gti(times, pha, gti_starts, gti_stops):
     times=np.asarray(times)
@@ -23,26 +24,42 @@ def filter_energy_band(times, pha, channels, e_min, e_max, e_low, e_high):
     valid_photons=np.isin(pha,valid_channels)
     return times[valid_photons]
 
+root = Path("glg_tte_n9_bn090131090_v01.fit").resolve().parents[2]
+def load_tte_file(filepath):
+    with fits.open(filepath) as hdul:
+        trigtime=float(hdul["PRIMARY"].header["TRIGTIME"])
+        detector=hdul["PRIMARY"].header.get("DETNAM" , "UNKNOWN")
+        obj_name=hdul["PRIMARY"].header.get("OBJECT" , "UNKNOWN")
+        time=np.array(hdul["EVENTS"].data["TIME"],dtype=np.float64)
+        pha=np.array(hdul["EVENTS"].data["PHA"],dtype=int)
+        start=np.array(hdul["GTI"].data["START"],dtype=np.float64)
+        stop=np.array(hdul["GTI"].data["STOP"],dtype=np.float64)
+        channel=np.array(hdul["EBOUNDS"].data["CHANNEL"],dtype=int)
+        e_min=np.array(hdul["EBOUNDS"].data["E_MIN"],dtype=np.float64)
+        e_max=np.array(hdul["EBOUNDS"].data["E_MAX"],dtype=np.float64)
+    clean_times,clean_pha = filter_gti(time,pha,start,stop)
+    rel_time = clean_times-trigtime
+    return {"trigtime":trigtime,
+            "detector": detector,
+            "object": obj_name ,
+            "times": rel_time ,
+            "pha": clean_pha , 
+            "channels": channel ,
+            "e_min": e_min , 
+            "e_max": e_max}
+
+
+
 if __name__ == "__main__":
-    # Synthetic test 1: filter_gti (exact edges, dead gap, and outside points)
-    gti_times = np.array([-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0])
-    gti_pha = np.array([12, 0, 45, 7, 99, 102, 3, 127, 64])
-    gti_starts = [0.0, 20.0]
-    gti_stops = [10.0, 30.0]
-
-    clean_times, clean_pha = filter_gti(gti_times, gti_pha, gti_starts, gti_stops)
-    print(f"GTI-filtered photon times: {clean_times}")
-    print(f"GTI-filtered PHA channels: {clean_pha}")
-
-    # Synthetic test 2: filter_energy_band (50.0 keV seam check)
-    channels = np.array([0, 1, 2, 3, 4])
-    e_min = np.array([5.0, 10.0, 40.0, 50.0, 40.0])
-    e_max = np.array([10.0, 40.0, 50.0, 100.0, 60.0])
-    band_times = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-    band_pha = np.array([0, 1, 2, 3, 1, 4])
-
-    soft = filter_energy_band(band_times, band_pha, channels, e_min, e_max, 10.0, 50.0)
-    hard = filter_energy_band(band_times, band_pha, channels, e_min, e_max, 50.0, 300.0)
-    print(f"Soft band (10-50 keV) photon times: {soft}")
-    print(f"Hard band (50-300 keV) photon times: {hard}")
-
+   # Real NASA file check
+    data = load_tte_file(root/"data"/"glg_tte_n9_bn090131090_v01.fit")
+    real_soft = filter_energy_band(
+        data["times"], data["pha"], data["channels"],
+        data["e_min"], data["e_max"], 10.0, 50.0,)
+    real_hard = filter_energy_band(
+        data["times"], data["pha"], data["channels"],
+        data["e_min"], data["e_max"], 50.0, 300.0,)
+    print(f"Burst: {data['object']} | Detector: {data['detector']}")
+    print(f"Total GTI-clean photons: {len(data['times'])}")
+    print(f"Time span (s): {data['times'].min():.2f} to {data['times'].max():.2f}")
+    print(f"Soft (10-50 keV): {len(real_soft)} | Hard (50-300 keV): {len(real_hard)}")
